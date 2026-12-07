@@ -9,9 +9,9 @@ const MAX_FIELD_DISTANCE = 24;
 
 // Each voxel is a unit cube centered on its integer world coordinate, so the grid's minimum corner sits half a unit below.
 export const VOXEL_GRID_ORIGIN = new THREE.Vector3(
-  -INDEX_OFFSET.x - 0.5,
-  -INDEX_OFFSET.y - 0.5,
-  -INDEX_OFFSET.z - 0.5,
+  -INDEX_OFFSET.x,
+  -INDEX_OFFSET.y,
+  -INDEX_OFFSET.z,
 );
 
 const TRUNK_COLOR = new THREE.Color("#5b3d22");
