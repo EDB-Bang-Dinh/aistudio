@@ -119,6 +119,7 @@ class VoxelRayTracer {
     uSampleClamp: { value: SAMPLE_CLAMP },
     uMaxBounces: { value: 4 },
     uLightDir: { value: new THREE.Vector3(0, 1, 0) },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uLightColor: { value: new THREE.Vector3() },
     uSunRadius: { value: SUN_ANGULAR_RADIUS },
     uSkyHorizon: { value: new THREE.Vector3() },
@@ -312,6 +313,7 @@ class VoxelRayTracer {
           s.sunIntensity * glow * dim,
         )
       : new THREE.Color(0.6, 0.7, 1).multiplyScalar(s.moonIntensity * glow * dim);
+    u.uSunDir.value.copy(sunDir);
     u.uLightDir.value.copy(lightDir);
     setVec3(u.uLightColor.value, lightColor);
 
@@ -398,7 +400,7 @@ class VoxelRayTracer {
     gl.setRenderTarget(this.sceneTarget);
     gl.render(this.displayScene, this.quadCamera);
 
-    this.applyPostUniforms(camera, s, this.sceneTarget!.texture, cssWidth, cssHeight, 2.0);
+    this.applyPostUniforms(camera, s, this.sceneTarget!.texture, cssWidth, cssHeight, 1.0);
 
     gl.setRenderTarget(null);
     gl.render(this.postScene, this.quadCamera);

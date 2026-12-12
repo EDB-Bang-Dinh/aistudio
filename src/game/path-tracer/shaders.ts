@@ -167,6 +167,7 @@ const SCENE =
   /* glsl */ `
 uniform highp sampler3D uDist;
 uniform vec3 uLightDir;
+uniform vec3 uSunDir;
 uniform vec3 uLightColor;
 uniform float uSunRadius;
 uniform vec3 uSkyHorizon;
@@ -330,14 +331,21 @@ vec3 skyRadiance(vec3 d, bool withDisk) {
   if (d.y < 0.0) return uGroundColor;
   float up = clamp(d.y, 0.0, 1.0);
   vec3 c = mix(uSkyHorizon, uSkyZenith, pow(up, 0.5));
-  vec3 sunAz = normalize(vec3(uLightDir.x, 0.0, uLightDir.z) + vec3(1e-4));
+  vec3 sunAz = normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + vec3(1e-4));
   vec3 dAz = normalize(vec3(d.x, 0.0, d.z) + vec3(1e-4));
   float toSun = max(dot(dAz, sunAz), 0.0);
   float band = pow(1.0 - up, 7.0);
   c += vec3(1.0, 0.5, 0.3) * band * (0.25 + 0.9 * toSun) * uDayFactor;
-  float sd = max(dot(d, uLightDir), 0.0);
-  c += uLightColor * (0.25 * pow(sd, 10.0) + 1.5 * pow(sd, 350.0));
-  if (withDisk) c += uLightColor * smoothstep(0.99985, 0.99995, sd) * 8.0;
+
+  float sd = max(dot(d, uSunDir), 0.0);
+  if (uSunDir.y > -0.1) {
+    float sunFactor = clamp(uSunDir.y * 5.0 + 0.5, 0.0, 1.0);
+    c += uLightColor * (0.12 * pow(sd, 32.0) + 0.4 * pow(sd, 256.0)) * sunFactor;
+    if (withDisk && uSunDir.y > 0.0) {
+      float sunDisc = smoothstep(0.9988, 0.9994, sd);
+      c += vec3(2.2, 2.0, 1.6) * sunDisc * sunFactor;
+    }
+  }
   float night = 1.0 - uDayFactor;
   if (night > 0.05) {
     vec2 sc = d.xz / max(d.y, 0.08) * 90.0;
@@ -637,13 +645,13 @@ vec3 sampleSource(vec2 uv) {
 
 vec3 brightPass(vec2 uv) {
   vec3 c = sampleSource(uv);
-  float b = smoothstep(0.62, 0.98, luma(c));
+  float b = smoothstep(0.85, 1.05, luma(c));
   return c * b;
 }
 
 vec3 rayBright(vec2 uv) {
-  vec3 c = textureLod(uPT, uv, uRayLod).rgb;
-  float b = smoothstep(0.45, 0.92, luma(c));
+  vec3 c = sampleSource(uv);
+  float b = smoothstep(0.75, 0.98, luma(c));
   return c * b;
 }
 
@@ -657,7 +665,7 @@ void main() {
     for (int i = 0; i < 24; i++) {
       float fi = float(i);
       float ang = fi * 2.39996323;
-      float r = sqrt((fi + 0.5) / 24.0) * 0.035;
+      float r = sqrt((fi + 0.5) / 24.0) * 0.03;
       vec2 uv = vUv + vec2(cos(ang) * r / aspect, sin(ang) * r);
       if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) { bloom += brightPass(uv); bw += 1.0; }
     }
@@ -666,19 +674,19 @@ void main() {
 
   vec3 rays = vec3(0.0);
   if (uGodrays > 0.5 && uSunVisible > 0.5) {
-    vec2 delta = (uSunScreen - vUv) / 16.0;
-    vec2 uv = vUv;
+    vec2 delta = (uSunScreen - vUv) / 96.0;
+    float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uTime) * 43758.5453);
+    vec2 uv = vUv + delta * jitter;
     float illum = 1.0;
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 96; i++) {
       uv += delta;
       if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
         vec3 a = rayBright(uv);
-        vec3 b = rayBright(uv + delta * 0.5);
-        rays += (a + b) * 0.5 * illum;
+        rays += a * illum;
       }
-      illum *= 0.88;
+      illum *= 0.965;
     }
-    rays /= 16.0;
+    rays /= 96.0;
   }
 
   vec3 flare = vec3(0.0);
